@@ -41,6 +41,7 @@ import sys
 from typing import Optional, Sequence, Tuple
 
 from . import __version__
+from .completions import SHELLS, completion_script
 from .container import ContainerKind, detect_container
 from .diff import diff_result_dict, diff_sides, render_diff
 from .entropy import (
@@ -162,6 +163,16 @@ def build_explain_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="emit the reference as one machine-readable JSON line (schema in README)",
     )
+    return parser
+
+
+def build_completions_parser() -> argparse.ArgumentParser:
+    """Parser for the static shell-completion generator."""
+    parser = argparse.ArgumentParser(
+        prog=f"{PROG} completions",
+        description="Print a shell completion script to stdout.",
+    )
+    parser.add_argument("shell", choices=SHELLS, help="shell to generate for")
     return parser
 
 
@@ -760,6 +771,13 @@ def _list_formats(*, json_out: bool = False) -> int:
     return EXIT_OK
 
 
+def _completions(argv: Sequence[str]) -> int:
+    """Print a generated shell-completion script."""
+    args = build_completions_parser().parse_args(argv)
+    print(completion_script(args.shell), end="")
+    return EXIT_OK
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the CLI. Returns a process exit code."""
     if argv is None:
@@ -793,6 +811,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # ``doctor`` is the registry/custom-signature self-check (issue #10).
     if argv and argv[0] == "doctor":
         return _doctor(argv[1:])
+
+    # Shell completion scripts are generated from the current registries.
+    if argv and argv[0] == "completions":
+        return _completions(argv[1:])
 
     # ``bytebite -`` reads from stdin. A lone ``-`` would be misread by argparse
     # as an optional, so swap in the sentinel (as peek does) and let the parser

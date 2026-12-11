@@ -116,8 +116,29 @@ bytebite <file> --json   # machine-readable JSON line (working now)
 bytebite <file> --quiet  # print only the format name, nothing if unknown
 bytebite --list-formats  # list every known format + which have field detail
 bytebite doctor          # registry self-check + custom-signature report
+bytebite completions bash  # generate shell completions (bash, zsh, or fish)
 cat blob | bytebite -    # read from stdin (working now)
 ```
+
+## Shell completions
+
+`bytebite completions <shell>` prints a static completion script for `bash`,
+`zsh`, or `fish`. The script includes the available subcommands, top-level flags,
+and `explain` format mnemonics from the current signature registry.
+
+```sh
+# bash
+bytebite completions bash > /etc/bash_completion.d/bytebite
+
+# zsh (from a zsh session)
+bytebite completions zsh > "${fpath[1]}/_bytebite"
+
+# fish
+bytebite completions fish > ~/.config/fish/completions/bytebite.fish
+```
+
+The scripts have no extra dependencies. Regenerate them after changing custom
+signatures so `explain` completions reflect the updated registry.
 
 Examples:
 

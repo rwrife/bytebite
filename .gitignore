@@ -26,5 +26,6 @@ htmlcov/
 Thumbs.db
 
 # Local scratch
+.worktrees/
 *.blob
 scratch/
