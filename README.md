@@ -12,8 +12,9 @@ the header with the interesting parts *labeled*.
 
 ```
 $ bytebite mystery.blob
-🔍 PNG image  (category: image)   confidence: 94%
+🔍 PNG image  (category: image)   confidence: 30%
    matched magic \x89PNG\x0d\x0a\x1a\x0a at offset 0x00–0x07
+   matched: magic
    → Portable Network Graphics — lossless raster image.
 
 $ bytebite peek mystery.blob
@@ -29,12 +30,13 @@ $ bytebite peek mystery.blob
             0x19  colour type = truecolour+alpha (RGBA) (6)
 
 $ cat mystery.blob | bytebite -
-🔍 PNG image  (category: image)   confidence: 94%
+🔍 PNG image  (category: image)   confidence: 30%
    matched magic \x89PNG\x0d\x0a\x1a\x0a at offset 0x00–0x07
+   matched: magic
    → Portable Network Graphics — lossless raster image.
 
 $ bytebite mystery.blob --json
-{"schema_version":1,"tool":"bytebite","source":"mystery.blob","identified":true,"match":{"name":"PNG image",...}}
+{"schema_version":3,"tool":"bytebite","source":"mystery.blob","identified":true,"match":{"name":"PNG image",...}}
 ```
 
 ## Why bytebite?
@@ -123,8 +125,9 @@ Examples:
 
 ```
 $ bytebite mystery.blob
-🔍 PNG image  (category: image)   confidence: 94%
+🔍 PNG image  (category: image)   confidence: 30%
    matched magic \x89PNG\x0d\x0a\x1a\x0a at offset 0x00–0x07
+   matched: magic
    → Portable Network Graphics — lossless raster image.
 
 $ bytebite peek mystery.blob --bytes 16
@@ -192,7 +195,7 @@ bytebite knows 22 formats (4 with field-level header detail):
 ```
 
 `--list-formats --json` emits the same information as one machine-readable line
-(`{"schema_version":1,"tool":"bytebite","formats":[{"name":...,"category":...,"fields":true},...]}`).
+(`{"schema_version":3,"tool":"bytebite","formats":[{"name":...,"category":...,"fields":true},...]}`).
 
 ## Container awareness (ZIP → docx/jar/apk…)
 
@@ -226,7 +229,7 @@ piped/`stdin` sources are reported as a plain ZIP. In `--json` (and `peek
 ```
 
 for recognised containers, or `null` otherwise. (This bumped the JSON
-`schema_version` to **`2`**; the field is additive, so v1 consumers that ignore
+`schema_version` to **`3`**; the field is additive, so previous consumers that ignore
 unknown keys keep working.)
 
 ## Fuzzy structured search (`find`)
@@ -259,7 +262,7 @@ Exit codes: `0` at least one match, `1` no files matched, `2` bad/empty query.
 
 ```
 $ bytebite find --field 'width>=1000' --field height=1080 --json photo.png
-{"schema_version":2,"tool":"bytebite","action":"find","query":["width>=1000","height=1080"],"count":1,"matches":[{"path":"photo.png","format":"PNG image","fields":[{"name":"width","value":1920,"label":null},{"name":"height","value":1080,"label":null}]}]}
+{"schema_version":3,"tool":"bytebite","action":"find","query":["width>=1000","height=1080"],"count":1,"matches":[{"path":"photo.png","format":"PNG image","fields":[{"name":"width","value":1920,"label":null},{"name":"height","value":1080,"label":null}]}]}
 ```
 
 ## Compare two files (`diff`)
@@ -297,7 +300,7 @@ At most one side may be stdin (`-`).
 
 ```
 $ bytebite diff a.png b.png --json
-{"schema_version":2,"tool":"bytebite","a":{...},"b":{...},"same_format":true,"same_magic_offset":true,"field_diffs":[{"field":"width","a":1920,"b":640,"a_label":null,"b_label":null,"a_hex":"00000780","b_hex":"00000280","equal":false}]}
+{"schema_version":3,"tool":"bytebite","a":{...},"b":{...},"same_format":true,"same_magic_offset":true,"field_diffs":[{"field":"width","a":1920,"b":640,"a_label":null,"b_label":null,"a_hex":"00000780","b_hex":"00000280","equal":false}]}
 ```
 
 ## Entropy strip (`entropy`)
@@ -328,7 +331,7 @@ overall 6.83 bits/byte — mixed
 
 ```
 $ bytebite entropy packed.bin --json
-{"schema_version":2,"tool":"bytebite","source":"packed.bin","block_size":256,"blocks":[{"offset":0,"end":256,"entropy":7.98}],"overall":7.98,"verdict":"looks compressed/encrypted"}
+{"schema_version":3,"tool":"bytebite","source":"packed.bin","block_size":256,"blocks":[{"offset":0,"end":256,"entropy":7.98}],"overall":7.98,"verdict":"looks compressed/encrypted"}
 ```
 
 ## Parsed header only (`header`)
@@ -340,7 +343,7 @@ JSON is the natural shape here:
 
 ```
 $ bytebite header mystery.png --json
-{"schema_version":2,"tool":"bytebite","source":"mystery.png","identified":true,"format":"PNG image","category":"image","magic":{"offset":0,"end":8,"hex":"\\x89PNG\\x0d\\x0a\\x1a\\x0a"},"fields":[{"name":"width","offset":16,"end":20,"size":4,"type":"u32be","value":1920,"label":null,"hex":"00000780","note":"pixels"}, ...]}
+{"schema_version":3,"tool":"bytebite","source":"mystery.png","identified":true,"format":"PNG image","category":"image","magic":{"offset":0,"end":8,"hex":"\\x89PNG\\x0d\\x0a\\x1a\\x0a"},"fields":[{"name":"width","offset":16,"end":20,"size":4,"type":"u32be","value":1920,"label":null,"hex":"00000780","note":"pixels"}, ...]}
 ```
 
 The text form is a clean, hex-free field list:
@@ -401,7 +404,7 @@ tooling (building docs, shell completions, etc.):
 
 ```
 $ bytebite explain wav --json
-{"schema_version":1,"tool":"bytebite","format":{"name":"WAV audio","category":"audio","description":"...","signatures":[{"magic":"RIFF????????WAVE","offset":0,"masked":true}],"fields":[{"name":"RIFF","offset":0,"size":4,"type":"ascii","note":"container tag"}, ...]}}
+{"schema_version":3,"tool":"bytebite","format":{"name":"WAV audio","category":"audio","description":"...","signatures":[{"magic":"RIFF????????WAVE","offset":0,"masked":true}],"fields":[{"name":"RIFF","offset":0,"size":4,"type":"ascii","note":"container tag"}, ...]}}
 ```
 
 > Unlike `peek` (a viewer that exits `0` even on unknown input), `explain`
@@ -509,32 +512,41 @@ line-oriented tools work as expected:
 
 ```
 $ bytebite mystery.blob --json
-{"schema_version":1,"tool":"bytebite","source":"mystery.blob","identified":true,"match":{"name":"PNG image","category":"image","confidence":0.94,"description":"Portable Network Graphics — lossless raster image.","offset":0,"end":8,"magic":"\\x89PNG\\x0d\\x0a\\x1a\\x0a"}}
+{"schema_version":3,"tool":"bytebite","source":"mystery.blob","identified":true,"match":{"name":"PNG image","category":"image","confidence":0.99,"description":"Portable Network Graphics — lossless raster image.","offset":0,"end":8,"magic":"\\x89PNG\\x0d\\x0a\\x1a\\x0a","signals":[{"signal":"magic","matched":true},{"signal":"trailer","matched":true},{"signal":"size","matched":true}]}}
 ```
 
 ### JSON schema
 
-Every payload carries `schema_version` (currently **`2`**) so scripts can pin to
+Every payload carries `schema_version` (currently **`3`**) so scripts can pin to
 a known shape. `identify --json`:
 
 ```jsonc
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "tool": "bytebite",
   "source": "mystery.blob",   // path, "<stdin>", or null
   "identified": true,
   "match": {                   // null when identified == false
     "name": "PNG image",
     "category": "image",
-    "confidence": 0.94,        // float in (0, 1]
+    "confidence": 0.99,        // float in (0, 1]
     "description": "Portable Network Graphics — lossless raster image.",
     "offset": 0,               // start of the matched magic range
     "end": 8,                  // exclusive end of the range
     "magic": "\\x89PNG\\x0d\\x0a\\x1a\\x0a",
+    "signals": [                // independent confidence evidence
+      {"signal": "magic", "matched": true},
+      {"signal": "trailer", "matched": true},
+      {"signal": "size", "matched": true}
+    ],
     "container": null          // ZIP-based real type (docx/jar/apk…) or null
   }
 }
 ```
+
+Confidence combines matched magic bytes with optional registry-declared trailer
+and minimum-size checks. Matching trailers and plausible sizes raise the score;
+mismatches lower it. Human output lists the signals that matched.
 
 `peek --json` is a superset — the same identification keys plus a `peek` object
 with the dump metadata, labelled highlight spans, and (M6) a typed `fields` list

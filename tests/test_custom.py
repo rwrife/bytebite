@@ -113,6 +113,23 @@ def test_mask_and_offset(sigdir):
     assert sig.mask == b"\xff\x00"
 
 
+def test_custom_signature_supports_trailer_and_minimum_size(sigdir):
+    _write(sigdir, "record.json", {
+        "name": "ACME record",
+        "category": "data",
+        "magic": "hex:41434d45",
+        "trailer": "hex:454e44",
+        "trailer_offset": 0,
+        "min_size": 7,
+    })
+    report = load_custom_signatures()
+    assert report.ok
+    sig = report.signatures[0]
+    assert sig.trailer == b"END"
+    assert sig.trailer_offset == 0
+    assert sig.min_size == 7
+
+
 # --- error handling ---------------------------------------------------------
 
 

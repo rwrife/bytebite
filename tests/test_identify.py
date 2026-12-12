@@ -37,6 +37,14 @@ FIXTURES = {
 # TAR's ``ustar`` magic lives at offset 257, so its fixture needs a full first
 # file header of padding in front. Kept separate from the offset-0 FIXTURES.
 TAR_FIXTURE = b"./file.txt" + b"\x00" * 247 + b"ustar\x0000"
+PNG_VALID = (
+    b"\x89PNG\r\n\x1a\n"
+    + b"\x00\x00\x00\x0dIHDR"
+    + b"\x00" * 13
+    + b"\x00" * 4
+    + b"\x00\x00\x00\x00IEND"
+    + b"\x00" * 4
+)
 
 
 def test_each_seed_format_is_identified() -> None:
@@ -71,9 +79,37 @@ def test_confidence_is_in_unit_range_and_positive() -> None:
         assert 0.0 < match.confidence <= 0.99
 
 
+def test_trailer_and_size_signals_raise_confidence() -> None:
+    valid = best_match(PNG_VALID)
+    magic_only = best_match(FIXTURES["PNG image"])
+    assert valid is not None and magic_only is not None
+    assert valid.confidence > magic_only.confidence
+    assert [(signal.signal, signal.matched) for signal in valid.signals] == [
+        ("magic", True),
+        ("trailer", True),
+        ("size", True),
+    ]
+
+
+def test_trailer_mismatch_caps_confidence() -> None:
+    malformed = PNG_VALID[:-5] + b"X" + PNG_VALID[-4:]
+    valid = best_match(PNG_VALID)
+    mismatch = best_match(malformed)
+    assert valid is not None and mismatch is not None
+    assert mismatch.confidence < valid.confidence
+    assert ("trailer", False) in [
+        (signal.signal, signal.matched) for signal in mismatch.signals
+    ]
+
+
+def test_truncated_files_are_safe() -> None:
+    for data in (b"\x89PNG", b"\x89PNG\r\n\x1a\n", b"\xff\xd8", b"PK\x03\x04"):
+        assert isinstance(identify(data), list)
+
+
 def test_longer_magic_beats_shorter() -> None:
-    # PNG (8 bytes) should read as far more confident than PE (2 bytes).
-    png = best_match(FIXTURES["PNG image"])
+    # A complete PNG should remain more confident than a magic-only PE match.
+    png = best_match(PNG_VALID)
     pe = best_match(FIXTURES["PE executable"])
     assert png is not None and pe is not None
     assert png.confidence > pe.confidence

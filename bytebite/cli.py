@@ -58,7 +58,11 @@ from .find import (
     parse_predicate,
 )
 from .header import header_result_dict, render_header
-from .identify import HEAD_SIZE, identify
+from .identify import (
+    IdentificationContext,
+    identify,
+    read_context,
+)
 from .peek import DEFAULT_BYTES, peek_result_dict, render_peek
 from .render import (
     SCHEMA_VERSION,
@@ -326,29 +330,22 @@ def build_peek_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _read_head(path: str) -> Tuple[Optional[bytes], int]:
-    """Read a source's head, returning ``(head, exit_code)``.
-
-    ``path`` may be a filesystem path or ``-`` for standard input. On success
-    ``head`` is the bytes and the code is :data:`EXIT_OK`; on failure ``head``
-    is ``None`` and the code is :data:`EXIT_ERROR` (a message has already been
-    printed to stderr).
-    """
-    if _is_stdin(path):
-        try:
-            return sys.stdin.buffer.read(HEAD_SIZE), EXIT_OK
-        except OSError as exc:  # pragma: no cover - stdin read errors are rare
-            print(f"{PROG}: <stdin>: {exc.strerror or exc}", file=sys.stderr)
-            return None, EXIT_ERROR
+def _read_identification_context(
+    path: str,
+) -> Tuple[Optional[IdentificationContext], int]:
+    """Read head, tail, and size for confidence scoring."""
     try:
-        with open(path, "rb") as fh:
-            return fh.read(HEAD_SIZE), EXIT_OK
+        if _is_stdin(path):
+            return read_context(sys.stdin.buffer), EXIT_OK
+        with open(path, "rb") as stream:
+            return read_context(stream), EXIT_OK
     except FileNotFoundError:
         print(f"{PROG}: {path}: no such file", file=sys.stderr)
     except IsADirectoryError:
         print(f"{PROG}: {path}: is a directory", file=sys.stderr)
     except OSError as exc:
-        print(f"{PROG}: {path}: {exc.strerror or exc}", file=sys.stderr)
+        label = STDIN_DISPLAY if _is_stdin(path) else path
+        print(f"{PROG}: {label}: {exc.strerror or exc}", file=sys.stderr)
     return None, EXIT_ERROR
 
 
@@ -400,11 +397,15 @@ def _identify_file(path: str, *, json_out: bool = False, quiet: bool = False) ->
     colour. The exit code is the contract either way: 0 identified, 1 unknown,
     2 read/usage error.
     """
-    head, code = _read_head(path)
-    if head is None:
+    context, code = _read_identification_context(path)
+    if context is None:
         return code
 
-    matches = identify(head)
+    matches = identify(
+        context.head,
+        file_size=context.file_size,
+        trailer_data=context.tail,
+    )
     best = matches[0] if matches else None
     source = _display_name(path)
     container = _container_for(best, path)
@@ -439,11 +440,16 @@ def _peek_file(argv: Sequence[str]) -> int:
     args = build_peek_parser().parse_args(normalized)
     source = STDIN_ARG if args.file == _STDIN_TOKEN else args.file
 
-    head, code = _read_head(source)
-    if head is None:
+    context, code = _read_identification_context(source)
+    if context is None:
         return code
 
-    matches = identify(head)
+    head = context.head
+    matches = identify(
+        head,
+        file_size=context.file_size,
+        trailer_data=context.tail,
+    )
     best = matches[0] if matches else None
     display = _display_name(source)
     container = _container_for(best, source)
@@ -487,11 +493,16 @@ def _header_file(argv: Sequence[str]) -> int:
     args = build_header_parser().parse_args(normalized)
     source = STDIN_ARG if args.file == _STDIN_TOKEN else args.file
 
-    head, code = _read_head(source)
-    if head is None:
+    context, code = _read_identification_context(source)
+    if context is None:
         return code
 
-    matches = identify(head)
+    head = context.head
+    matches = identify(
+        head,
+        file_size=context.file_size,
+        trailer_data=context.tail,
+    )
     best = matches[0] if matches else None
     display = _display_name(source)
 
@@ -558,15 +569,22 @@ def _diff_files(argv: Sequence[str]) -> int:
         )
         return EXIT_ERROR
 
-    head_a, code = _read_head(source_a)
-    if head_a is None:
+    context_a, code = _read_identification_context(source_a)
+    if context_a is None:
         return code
-    head_b, code = _read_head(source_b)
-    if head_b is None:
+    context_b, code = _read_identification_context(source_b)
+    if context_b is None:
         return code
 
     a, b, field_diffs = diff_sides(
-        _display_name(source_a), head_a, _display_name(source_b), head_b
+        _display_name(source_a),
+        context_a.head,
+        _display_name(source_b),
+        context_b.head,
+        file_size_a=context_a.file_size,
+        tail_a=context_a.tail,
+        file_size_b=context_b.file_size,
+        tail_b=context_b.tail,
     )
 
     if args.json:

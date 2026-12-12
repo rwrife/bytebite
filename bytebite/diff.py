@@ -67,9 +67,15 @@ class Side:
         return self.match is not None
 
 
-def _build_side(source: str, head: bytes) -> Side:
+def _build_side(
+    source: str,
+    head: bytes,
+    *,
+    file_size: Optional[int] = None,
+    tail: Optional[bytes] = None,
+) -> Side:
     """Identify ``head`` and decode its header fields, keyed by field name."""
-    matches = identify(head)
+    matches = identify(head, file_size=file_size, trailer_data=tail)
     best = matches[0] if matches else None
     decoded: Dict[str, DecodedField] = {}
     if best is not None:
@@ -114,10 +120,20 @@ def compare(a: Side, b: Side) -> List[FieldDiff]:
     return diffs
 
 
-def diff_sides(source_a: str, head_a: bytes, source_b: str, head_b: bytes):
+def diff_sides(
+    source_a: str,
+    head_a: bytes,
+    source_b: str,
+    head_b: bytes,
+    *,
+    file_size_a: Optional[int] = None,
+    tail_a: Optional[bytes] = None,
+    file_size_b: Optional[int] = None,
+    tail_b: Optional[bytes] = None,
+):
     """Build both sides and their field diff. Returns ``(a, b, field_diffs)``."""
-    a = _build_side(source_a, head_a)
-    b = _build_side(source_b, head_b)
+    a = _build_side(source_a, head_a, file_size=file_size_a, tail=tail_a)
+    b = _build_side(source_b, head_b, file_size=file_size_b, tail=tail_b)
     return a, b, compare(a, b)
 
 
