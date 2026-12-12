@@ -60,6 +60,11 @@ def test_watch_json_emits_one_identification_line_and_stops_cleanly(
     payload = json.loads(lines[0])
     assert payload["source"] == str(new_file)
     assert payload["match"]["name"] == "JPEG image"
+    assert payload["match"]["signals"] == [
+        {"signal": "magic", "matched": True},
+        {"signal": "trailer", "matched": True},
+        {"signal": "size", "matched": True},
+    ]
 
 
 def test_watch_rejects_missing_directory_and_invalid_interval(tmp_path, capsys) -> None:
