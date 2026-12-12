@@ -119,6 +119,7 @@ bytebite <file> --quiet  # print only the format name, nothing if unknown
 bytebite --list-formats  # list every known format + which have field detail
 bytebite doctor          # registry self-check + custom-signature report
 bytebite completions bash  # generate shell completions (bash, zsh, or fish)
+bytebite watch ~/Downloads  # identify new files as they arrive
 cat blob | bytebite -    # read from stdin (working now)
 ```
 
@@ -141,6 +142,23 @@ bytebite completions fish > ~/.config/fish/completions/bytebite.fish
 
 The scripts have no extra dependencies. Regenerate them after changing custom
 signatures so `explain` completions reflect the updated registry.
+
+## Watch a directory
+
+`bytebite watch <dir>` polls a directory once per second and announces each new
+file after its size and modification time stay unchanged for a poll interval.
+Existing files are left alone; empty and still-changing files are skipped until
+they stabilize. This uses portable `os.scandir` polling, not native inotify.
+
+```sh
+bytebite watch ~/Downloads
+bytebite watch ~/Downloads --interval 0.5
+bytebite watch ~/Downloads --json
+```
+
+Human output is one line per file with its format, category, and confidence.
+`--json` emits only one identification JSON line per detected file (no startup
+banner), reusing the normal identify schema. Press Ctrl-C to stop cleanly.
 
 Examples:
 
