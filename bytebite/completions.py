@@ -15,6 +15,7 @@ COMMANDS = (
     "header",
     "diff",
     "entropy",
+    "watch",
     "completions",
 )
 SHELLS = ("bash", "zsh", "fish")

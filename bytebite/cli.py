@@ -73,6 +73,7 @@ from .render import (
     to_json,
 )
 from .registry import custom_report, effective_signatures as all_signatures
+from .watch import watch_directory
 
 PROG = "bytebite"
 DESCRIPTION = "A pocket detective for mystery files: identify a binary and peek at its header."
@@ -177,6 +178,28 @@ def build_completions_parser() -> argparse.ArgumentParser:
         description="Print a shell completion script to stdout.",
     )
     parser.add_argument("shell", choices=SHELLS, help="shell to generate for")
+    return parser
+
+
+def build_watch_parser() -> argparse.ArgumentParser:
+    """Parser for the directory watcher."""
+    parser = argparse.ArgumentParser(
+        prog=f"{PROG} watch",
+        description="Poll a directory and identify newly completed files.",
+    )
+    parser.add_argument("directory", help="directory to monitor")
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.0,
+        metavar="SECONDS",
+        help="polling interval in seconds (default: 1.0)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="emit one machine-readable JSON line per detected file",
+    )
     return parser
 
 
@@ -796,6 +819,12 @@ def _completions(argv: Sequence[str]) -> int:
     return EXIT_OK
 
 
+def _watch_directory(argv: Sequence[str]) -> int:
+    """Handle ``bytebite watch <dir>``."""
+    args = build_watch_parser().parse_args(argv)
+    return watch_directory(args.directory, args.interval, json_out=args.json)
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the CLI. Returns a process exit code."""
     if argv is None:
@@ -833,6 +862,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # Shell completion scripts are generated from the current registries.
     if argv and argv[0] == "completions":
         return _completions(argv[1:])
+
+    # ``watch`` polls for new files and announces stable results (issue #29).
+    if argv and argv[0] == "watch":
+        return _watch_directory(argv[1:])
 
     # ``bytebite -`` reads from stdin. A lone ``-`` would be misread by argparse
     # as an optional, so swap in the sentinel (as peek does) and let the parser
