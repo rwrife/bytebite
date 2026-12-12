@@ -30,7 +30,8 @@ from .identify import Match
 # file is recognised as a specific format (docx/jar/apk/epub…), the real type is
 # reported alongside the plain ZIP identification. The field is ``null`` for
 # non-container matches, so v1 consumers that ignore unknown keys keep working.
-SCHEMA_VERSION = 2
+# v3 adds the per-signal confidence evidence to each match.
+SCHEMA_VERSION = 3
 
 # A tiny, dependency-free ANSI palette. Only what we need.
 _RESET = "\x1b[0m"
@@ -97,6 +98,7 @@ def result_dict(
           "match": null | {
             "name": str, "category": str, "confidence": float (0..1),
             "description": str, "offset": int, "end": int, "magic": str,
+            "signals": [{"signal": str, "matched": bool}],
             "container": null | {
               "name": str, "extension": str, "description": str
             }
@@ -119,6 +121,10 @@ def result_dict(
             "offset": match.offset,
             "end": match.end,
             "magic": format_hex(match.matched_bytes),
+            "signals": [
+                {"signal": evidence.signal, "matched": evidence.matched}
+                for evidence in match.signals
+            ],
             "container": (
                 {
                     "name": container.name,
@@ -190,6 +196,10 @@ def render_identification(
         f"🔍 {name}  (category: {match.category})   confidence: {pct_p}",
         f"   matched magic {magic} at offset {rng}",
     ]
+    matched_signals = [
+        evidence.signal for evidence in match.signals if evidence.matched
+    ] or ["magic"]
+    lines.append(f"   matched: {' + '.join(matched_signals)}")
     if match.description:
         lines.append(f"   → {match.description}")
 

@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
 from .fields import DecodedField, decoded_fields_for
-from .identify import HEAD_SIZE, identify
+from .identify import HEAD_SIZE, IdentificationContext, identify, read_context
 
 # Comparison operators, longest first so ``>=`` is tried before ``>``.
 _OPERATORS: Tuple[str, ...] = (">=", "<=", "=", ">", "<")
@@ -174,12 +174,20 @@ def evaluate_file(
     decoded header field. ``head`` may be supplied to avoid a disk read (used by
     tests); otherwise it is read from ``path``.
     """
+    context: Optional[IdentificationContext] = None
     if head is None:
-        head = _read_head(path)
-    if head is None:
-        return None
+        try:
+            with open(path, "rb") as stream:
+                context = read_context(stream)
+        except (OSError, ValueError):
+            return None
+        head = context.head
 
-    matches = identify(head)
+    matches = (
+        identify(head, file_size=context.file_size, trailer_data=context.tail)
+        if context is not None
+        else identify(head)
+    )
     if not matches:
         return None
     best = matches[0]

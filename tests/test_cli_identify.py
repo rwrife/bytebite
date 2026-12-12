@@ -29,6 +29,14 @@ def test_identify_known_file_exit_zero(tmp_path, capsys) -> None:
     assert "PNG image" in out
     assert "image" in out
     assert "%" in out  # confidence rendered
+    assert "matched: magic" in out
+
+
+def test_identify_human_output_summarizes_matching_signals(tmp_path, capsys) -> None:
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 10 + b"\xff\xd9"
+    path = _write(tmp_path, "photo.jpg", jpeg)
+    assert cli.main([path]) == cli.EXIT_OK
+    assert "matched: magic + trailer + size" in capsys.readouterr().out
 
 
 def test_identify_unknown_file_exit_one(tmp_path, capsys) -> None:

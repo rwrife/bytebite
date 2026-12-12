@@ -63,6 +63,15 @@ def test_signature_rejects_negative_offset() -> None:
         Signature(name="X", category="test", magic=b"AB", offset=-1)
 
 
+def test_signature_rejects_invalid_size_and_trailer_metadata() -> None:
+    with pytest.raises(ValueError):
+        Signature(name="X", category="test", magic=b"AB", trailer=b"")
+    with pytest.raises(ValueError):
+        Signature(name="X", category="test", magic=b"AB", trailer_offset=-1)
+    with pytest.raises(ValueError):
+        Signature(name="X", category="test", magic=b"AB", min_size=0)
+
+
 def test_registry_covers_the_eight_seed_formats() -> None:
     names = {s.name for s in SIGNATURES}
     for expected in [
@@ -141,3 +150,16 @@ def test_empty_zip_signature_has_no_field_layout() -> None:
     # Only the local-file-header ZIP gets field detail, not the empty-EOCD one.
     empty = next(s for s in SIGNATURES if s.name == "ZIP archive (empty)")
     assert empty.has_fields is False
+
+
+def test_png_gif_zip_and_jpeg_declare_trailer_and_size_signals() -> None:
+    by_name = {signature.name: signature for signature in SIGNATURES}
+    for name in (
+        "PNG image",
+        "GIF image",
+        "ZIP archive",
+        "ZIP archive (empty)",
+        "JPEG image",
+    ):
+        assert by_name[name].trailer
+        assert by_name[name].min_size is not None

@@ -56,6 +56,23 @@ def test_identify_json_known_shape_and_exit_zero(tmp_path, capsys) -> None:
     assert doc["match"]["name"] == "PNG image"
     assert doc["match"]["offset"] == 0
     assert doc["match"]["end"] == 8
+    assert doc["match"]["signals"] == [
+        {"signal": "magic", "matched": True},
+        {"signal": "trailer", "matched": False},
+        {"signal": "size", "matched": False},
+    ]
+
+
+def test_identify_json_reports_matched_trailer_and_size(tmp_path, capsys) -> None:
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 10 + b"\xff\xd9"
+    path = _write(tmp_path, "photo.jpg", jpeg)
+    assert cli.main([path, "--json"]) == cli.EXIT_OK
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["match"]["signals"] == [
+        {"signal": "magic", "matched": True},
+        {"signal": "trailer", "matched": True},
+        {"signal": "size", "matched": True},
+    ]
 
 
 def test_identify_json_unknown_exit_one(tmp_path, capsys) -> None:
@@ -187,6 +204,22 @@ def test_identify_json_from_stdin_subprocess() -> None:
     doc = json.loads(result.stdout)
     assert doc["source"] == "<stdin>"
     assert doc["match"]["name"] == "PNG image"
+
+
+def test_identify_json_from_stdin_checks_trailer_and_size() -> None:
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 10 + b"\xff\xd9"
+    result = subprocess.run(
+        [sys.executable, "-m", "bytebite", "-", "--json"],
+        input=jpeg,
+        capture_output=True,
+    )
+    assert result.returncode == cli.EXIT_OK
+    doc = json.loads(result.stdout)
+    assert doc["match"]["signals"] == [
+        {"signal": "magic", "matched": True},
+        {"signal": "trailer", "matched": True},
+        {"signal": "size", "matched": True},
+    ]
 
 
 def test_quiet_json_flags_before_dash_stdin_subprocess() -> None:

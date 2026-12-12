@@ -35,6 +35,7 @@ def test_result_dict_identified_shape() -> None:
     assert match["offset"] == 0
     assert match["end"] == 8
     assert isinstance(match["magic"], str) and match["magic"]
+    assert match["signals"][0] == {"signal": "magic", "matched": True}
 
 
 def test_result_dict_unknown_shape() -> None:

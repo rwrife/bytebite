@@ -22,10 +22,13 @@ A signature object looks like::
       "magic": "hex:41434d45",        # or "ACME" (utf-8) or "base64:..."
       "offset": 0,                     # optional, default 0
       "mask": "hex:ffffffff",          # optional, same length as magic
+      "trailer": "hex:454e4421",       # optional bytes near EOF
+      "trailer_offset": 0,             # optional bytes after trailer at EOF
+      "min_size": 16,                  # optional minimum plausible file size
       "description": "ACME internal record store."
     }
 
-``magic`` and ``mask`` accept three encodings:
+``magic``, ``mask``, and ``trailer`` accept three encodings:
 
 * ``"hex:<hexdigits>"`` — raw bytes as hex (whitespace ignored).
 * ``"base64:<b64>"``    — raw bytes as base64.
@@ -38,7 +41,7 @@ Custom signatures are appended to the built-ins but *shadow* them: if a custom
 signature shares a ``name`` with a built-in, the built-in copies are dropped so
 the user's definition wins cleanly (and ``--list-formats`` shows one entry).
 Custom signatures never define ``field_layout`` — field decoding is code, not
-data — so they contribute magic-byte identification only.
+data — but can contribute magic, trailer, and size evidence.
 
 Errors are non-fatal by design: a malformed file is collected into
 :class:`LoadReport.errors` and skipped, so one bad drop-in never blocks the
@@ -201,6 +204,25 @@ def _signature_from_obj(obj: dict) -> Signature:
     if offset < 0:
         raise ValueError("'offset' must be non-negative")
 
+    trailer = None
+    if obj.get("trailer") is not None:
+        trailer = decode_bytes_field(obj["trailer"])
+        if not trailer:
+            raise ValueError("'trailer' decodes to zero bytes")
+
+    trailer_offset = obj.get("trailer_offset", 0)
+    if not isinstance(trailer_offset, int) or isinstance(trailer_offset, bool):
+        raise ValueError("'trailer_offset' must be an integer")
+    if trailer_offset < 0:
+        raise ValueError("'trailer_offset' must be non-negative")
+
+    min_size = obj.get("min_size")
+    if min_size is not None:
+        if not isinstance(min_size, int) or isinstance(min_size, bool):
+            raise ValueError("'min_size' must be an integer")
+        if min_size < 1:
+            raise ValueError("'min_size' must be positive")
+
     description = obj.get("description", "")
     if not isinstance(description, str):
         raise ValueError("'description' must be a string")
@@ -213,6 +235,9 @@ def _signature_from_obj(obj: dict) -> Signature:
         offset=offset,
         mask=mask,
         description=description,
+        trailer=trailer,
+        trailer_offset=trailer_offset,
+        min_size=min_size,
     )
 
 

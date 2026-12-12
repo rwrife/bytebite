@@ -47,6 +47,13 @@ class Signature:
         individual header fields, not just the magic range. Kept as a plain
         name (not the field objects) so this module stays a pure, dependency-
         free data registry; the layouts themselves live in :mod:`bytebite.fields`.
+    trailer:
+        Optional bytes expected near the end of the file.
+    trailer_offset:
+        Number of bytes after ``trailer`` at EOF. Zero means the trailer ends
+        at EOF.
+    min_size:
+        Optional minimum file size for a structurally plausible match.
     """
 
     name: str
@@ -56,6 +63,9 @@ class Signature:
     mask: Optional[bytes] = None
     description: str = ""
     field_layout: Optional[str] = None
+    trailer: Optional[bytes] = None
+    trailer_offset: int = 0
+    min_size: Optional[int] = None
 
     @property
     def has_fields(self) -> bool:
@@ -72,6 +82,12 @@ class Signature:
                 f"signature {self.name!r}: mask length {len(self.mask)} "
                 f"!= magic length {len(self.magic)}"
             )
+        if self.trailer is not None and not self.trailer:
+            raise ValueError(f"signature {self.name!r} has an empty trailer")
+        if self.trailer_offset < 0:
+            raise ValueError(f"signature {self.name!r} has negative trailer offset")
+        if self.min_size is not None and self.min_size < 1:
+            raise ValueError(f"signature {self.name!r} has invalid minimum size")
 
     @property
     def end(self) -> int:
@@ -110,18 +126,25 @@ SIGNATURES: List[Signature] = [
         magic=b"\x89PNG\r\n\x1a\n",
         description="Portable Network Graphics — lossless raster image.",
         field_layout="PNG image",
+        trailer=b"IEND",
+        trailer_offset=4,
+        min_size=45,
     ),
     Signature(
         name="GIF image",
         category="image",
         magic=b"GIF89a",
         description="Graphics Interchange Format (89a) — indexed raster / animation.",
+        trailer=b";",
+        min_size=14,
     ),
     Signature(
         name="GIF image",
         category="image",
         magic=b"GIF87a",
         description="Graphics Interchange Format (87a) — indexed raster image.",
+        trailer=b";",
+        min_size=14,
     ),
     Signature(
         name="JPEG image",
@@ -131,6 +154,8 @@ SIGNATURES: List[Signature] = [
         magic=b"\xff\xd8\xff\x00",
         mask=b"\xff\xff\xff\x00",
         description="JPEG — lossy compressed raster image.",
+        trailer=b"\xff\xd9",
+        min_size=4,
     ),
     Signature(
         name="PDF document",
@@ -144,12 +169,18 @@ SIGNATURES: List[Signature] = [
         magic=b"PK\x03\x04",
         description="ZIP archive (local file header) — also the basis of jar/docx/apk.",
         field_layout="ZIP archive",
+        trailer=b"PK\x05\x06",
+        trailer_offset=18,
+        min_size=22,
     ),
     Signature(
         name="ZIP archive (empty)",
         category="archive",
         magic=b"PK\x05\x06",
         description="Empty ZIP archive (end-of-central-directory record).",
+        trailer=b"PK\x05\x06",
+        trailer_offset=18,
+        min_size=22,
     ),
     Signature(
         name="GZIP archive",
